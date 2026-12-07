@@ -4,6 +4,45 @@
 // A node can be a string or { name, sub }. flow:true draws arrows between nodes in the row.
 const projects = [
   {
+    id: "evidence-atlas",
+    title: "Evidence Atlas",
+    subtitle: "AI research assistant where every claim traces to a quote",
+    date: "Nov – Dec 2026",
+    emoji: "🔎",
+    hue: 280,
+    tags: ["Deep Agents", "LangSmith", "Agentic RAG", "Bedrock", "FastAPI", "React"],
+    video: "assets/evidence-atlas-demo.mp4",
+    poster: "assets/evidence-atlas-thumb.png",
+    github: "https://github.com/rakshith-2100/Evidence_Atlas",
+    brief:
+      "Ask a research question and get an article written only from scientific papers, where every sentence leads back to an exact quote. It finds the papers itself, reads them in full, verifies each claim and cuts anything it cannot support.",
+    more: [
+      "Find: plans 3 to 6 sub-questions, searches arXiv, OpenAlex and Semantic Scholar, screens abstracts while results stream in, chains citations, then reranks and selects 4 to 12 papers. Streaming the screen cut search time from about 10 minutes to 2.5.",
+      "Read: papers are parsed from arXiv HTML or PubMed Central XML into a document tree. Small corpora go to a whole-paper reader; larger ones to an agentic RAG reader built on LangChain Deep Agents with BM25 + Titan embeddings, reciprocal-rank fusion and Cohere rerank.",
+      "Verify: code checks every quote word for word against the cited passage, then a verifier from a different model family judges each claim. The app refuses to start if the checker and the writer share a model family.",
+      "Write and check: a design agent plans the article, a writer drafts it, and each sentence is checked against its cited claims. Unsupported sentences are rewritten at most twice, then cut and listed on a \"cutting room floor\".",
+      "Web app: FastAPI + SQLite backend with a React frontend, accounts with admin approval, per-user spending limits, resumable jobs, LangSmith tracing, and chat on the article to ask questions, dig deeper or rewrite with versioned undo.",
+      "Demo run: 424 papers found, 8 read in full, 122 of 140 claims kept, **116 / 116 items traced**, for **$0.47** in model calls. 176 passing tests."
+    ],
+    principle: "No claim without a quote, and the checker is never the author. A sentence survives only if it traces back to an exact passage that a different model has verified.",
+    arch: [
+      { label: "You", nodes: [{ name: "React + Vite web app", sub: "ask · watch progress · chat on the article" }] },
+      { label: "Backend", nodes: [{ name: "FastAPI", sub: "accounts · spending caps · job runner · SQLite" }] },
+      { label: "Pipeline", flow: true, nodes: [
+        { name: "Find", sub: "plan · search · screen" }, { name: "Read", sub: "whole paper or Deep Agents RAG" },
+        { name: "Verify", sub: "quote check + claim verifier" }, { name: "Compare", sub: "agreements · conflicts · gaps" },
+        { name: "Write", sub: "design agent + writer" }, { name: "Check", sub: "sentence verifier · trace walk" } ] },
+      { label: "Sources", nodes: ["arXiv", "OpenAlex", "Semantic Scholar", "PubMed Central"] },
+      { label: "Retrieval", flow: true, nodes: [
+        { name: "BM25 + Titan embeddings", sub: "hybrid search" }, { name: "Reciprocal-rank fusion", sub: "" },
+        { name: "Cohere rerank", sub: "" } ] },
+      { label: "Models · AWS Bedrock", nodes: [
+        { name: "DeepSeek V3.2", sub: "plan · extract · compare" }, { name: "Qwen3-Next 80B", sub: "verify · different family" },
+        { name: "GLM-5", sub: "write" }, { name: "Nova Micro / Lite", sub: "screen · vision" } ] },
+      { label: "Output", nodes: [{ name: "Traceable article", sub: "every sentence, table cell and figure links to a quote" }] }
+    ]
+  },
+  {
     id: "devagent",
     title: "DevAgent",
     subtitle: "Safe Terminal Coding Agent",
@@ -222,11 +261,13 @@ const chips = tags => `<div class="chips">${tags.map(t => `<span>${esc(t)}</span
 
 // ---- Cards on the page ----
 projects.forEach((p, i) => {
-  const card = document.createElement("button");
+  // A div (not a button) so a playable <video> can live inside the card.
+  const card = document.createElement("div");
+  card.tabIndex = 0; card.setAttribute("role", "button");
   card.className = "pcard reveal" + (p.video ? " featured" : "");
   card.style.setProperty("--h", p.hue);
   const media = p.video
-    ? `<div class="pmedia"><img src="${p.poster}" alt=""><span class="play">▶</span><span class="badge">Demo video</span></div>`
+    ? `<div class="pmedia" title="Play demo"><img src="${p.poster}" alt="${esc(p.title)} demo"><span class="play">▶</span><span class="badge">Demo video</span></div>`
     : `<div class="pbanner"><span class="emoji">${p.emoji}</span><span class="pnum">0${i + 1}</span></div>`;
   card.innerHTML = `${media}
     <div class="pinfo">
@@ -236,6 +277,19 @@ projects.forEach((p, i) => {
       <span class="open">View details →</span>
     </div>`;
   card.addEventListener("click", () => openModal(p));
+  card.addEventListener("keydown", e => {
+    if (e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openModal(p); }
+  });
+  // Clicking the video thumbnail plays the demo right in the card; the rest of the card opens details.
+  const pm = card.querySelector(".pmedia");
+  if (pm) pm.addEventListener("click", e => {
+    e.stopPropagation();
+    if (pm.classList.contains("playing")) return;
+    document.querySelectorAll(".pmedia.playing video").forEach(v => v.pause());
+    pm.classList.add("playing");
+    card.style.transform = "";
+    pm.innerHTML = `<video src="${p.video}" poster="${p.poster}" controls autoplay playsinline></video>`;
+  });
   // cursor spotlight
   card.addEventListener("pointermove", e => {
     const r = card.getBoundingClientRect();
@@ -248,6 +302,7 @@ projects.forEach((p, i) => {
 // ---- Popup ----
 function openModal(p) {
   lastFocus = document.activeElement;
+  document.querySelectorAll(".pmedia.playing video").forEach(v => v.pause());
   modalBody.innerHTML = `
     <div class="m-band" style="--h:${p.hue}">
       <span class="emoji">${p.emoji}</span>
@@ -482,6 +537,7 @@ const finePointer = matchMedia("(pointer: fine)").matches;
 if (finePointer && !reduce) {
   document.querySelectorAll(".pcard, .pillars > div").forEach(el => {
     el.addEventListener("pointermove", e => {
+      if (el.querySelector(".pmedia.playing")) return; // keep the card still while a video plays
       const r = el.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
       el.style.transform = `perspective(900px) rotateX(${(-y * 7).toFixed(2)}deg) rotateY(${(x * 9).toFixed(2)}deg) translateY(-6px)`;

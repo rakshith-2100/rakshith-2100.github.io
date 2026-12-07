@@ -299,3 +299,8 @@ footer { text-align: center; color: var(--muted); padding: 28px; font-size: .85r
 .mproj { display: block; width: 100%; }
 .m-projects { margin-top: 0; }
 @media (max-width: 520px) { .modal-box > #modalBody { padding: 0 18px 22px; } .m-band { margin: 0 -18px 18px; padding: 22px 56px 18px 18px; } }
+
+/* Demo video playing inline in a project card */
+.pmedia.playing { cursor: default; }
+.pmedia video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+.pcard:has(.pmedia.playing):hover { transform: none; }
