@@ -404,6 +404,7 @@ function openModal(p) {
       <div><p class="eyebrow-sm">${esc(p.date)}</p><h3 class="m-title">${esc(p.title)}</h3><p class="psub">${esc(p.subtitle)}</p></div>
     </div>
     <div class="m-sec"><span class="m-label">Overview</span><p class="m-brief">${esc(p.brief)}</p></div>
+    ${p.audio ? `<div class="m-sec paudio"><span class="m-label">🔊 Demo call audio</span><audio src="${p.audio}" controls preload="metadata"></audio></div>` : ""}
     <div class="m-sec"><span class="m-label">Built with</span>${chips(p.tags)}</div>
     <div class="m-actions">
       <button class="btn primary" id="moreBtn">${p.video ? "Watch demo &amp; architecture →" : "Architecture &amp; details →"}</button>
