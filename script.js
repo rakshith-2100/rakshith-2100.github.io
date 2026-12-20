@@ -416,6 +416,7 @@ function openModal(p) {
   $("#moreBtn").focus();
 }
 function closeModal(keepLock) {
+  modalBody.querySelectorAll("audio").forEach(m => m.pause());
   modal.hidden = true;
   if (!keepLock) { document.body.classList.remove("lock"); lastFocus && lastFocus.focus(); }
 }
