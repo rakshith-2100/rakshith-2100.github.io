@@ -78,6 +78,42 @@ const projects = [
     ]
   },
   {
+    id: "voice-agent",
+    title: "COD Confirmation Voice Agent",
+    subtitle: "Hindi voice agent that confirms cash-on-delivery orders · Ongoing",
+    date: "Dec 2026 – Present",
+    emoji: "🎙️",
+    hue: 15,
+    ongoing: true,
+    tags: ["Whisper fine-tuning", "Speech-to-text", "Bedrock", "GLM 4.7 Flash", "Kokoro TTS", "Hindi"],
+    audio: "assets/voice-agent-demo.mp3",
+    brief:
+      "A Hindi voice agent that calls cash-on-delivery customers before dispatch, checks they still want the order and that the address is right, and records one of six outcomes. Confirming COD orders up front cuts parcels refused at the door and shipped back (RTO). The agent replies 0.5 to 1.9 s after the customer stops speaking.",
+    more: [
+      "Speech-to-text: fine-tuned all 1.55B parameters of Whisper large-v3 on about 150 hours of Hindi speech (AI4Bharat Kathbath) on a DGX Spark, cutting word error rate from **24.5% to 7.7%** and character error rate from 8.5% to 2.3% on 500 held-out clips.",
+      "Understanding: short exact replies such as हाँ or नहीं are matched by keyword in under 1 ms; anything else goes to GLM 4.7 Flash, picked after a Hindi intent test of 11 Bedrock models as the only one to get all 14 test replies right.",
+      "Safe by design: a fixed dialog script picks every line from templates filled with order data. The LLM only classifies intent and never writes what the agent says, so it cannot promise a price, date or refund.",
+      "Latency: a turn went from about 15.6 s to **0.5–1.9 s** by moving intent detection to Bedrock, keyword-matching plain replies, streaming the Kokoro voice (164 ms to first sound) and pre-generating the line that follows a \"yes\". Slow steps time out and the agent asks again instead of going silent.",
+      "Tests: **38 of 40** scripted Hindi and Hinglish conversations reach the right outcome, and 48 of 48 offline dialog-branch tests pass.",
+      "Ongoing: currently a browser prototype. Next steps are a telephony connection (8 kHz audio), better recognition of very short replies, outcome webhooks to the order system, and a pilot on about 500 orders to measure the drop in RTO."
+    ],
+    principle: "A fixed script runs the call and the customer's reply only picks the next branch. The LLM classifies, it never speaks.",
+    arch: [
+      { label: "Customer", nodes: [{ name: "Browser prototype", sub: "mic · voice detector · 16 kHz audio" }] },
+      { label: "Each turn", flow: true, nodes: [
+        { name: "Speech-to-text", sub: "Whisper large-v3 · Hindi fine-tune" },
+        { name: "Understand", sub: "keyword match → else GLM 4.7 Flash" },
+        { name: "Dialog script", sub: "fixed templates + order data" },
+        { name: "Text-to-speech", sub: "Kokoro · streamed" } ] },
+      { label: "Call flow", flow: true, nodes: [
+        { name: "Right person?", sub: "" }, { name: "Still want it?", sub: "" }, { name: "Address right?", sub: "" } ] },
+      { label: "Outcome · one of six", nodes: [{ name: "Sent to the order system", sub: "e.g. confirmed · address update · callback" }] },
+      { label: "Infrastructure", nodes: [
+        { name: "Speech gateway", sub: "GPU · /stt + TTS" }, { name: "AWS Bedrock", sub: "GLM 4.7 Flash" },
+        { name: "Safeguards", sub: "4 s / 6 s timeouts → ask again" } ] }
+    ]
+  },
+  {
     id: "analyst",
     title: "Autonomous Data Analyst",
     subtitle: "Ask questions over any CSV",
@@ -268,15 +304,22 @@ projects.forEach((p, i) => {
   card.style.setProperty("--h", p.hue);
   const media = p.video
     ? `<div class="pmedia" title="Play demo"><img src="${p.poster}" alt="${esc(p.title)} demo"><span class="play">▶</span><span class="badge">Demo video</span></div>`
-    : `<div class="pbanner"><span class="emoji">${p.emoji}</span><span class="pnum">0${i + 1}</span></div>`;
+    : `<div class="pbanner"><span class="emoji">${p.emoji}</span><span class="pnum">0${i + 1}</span>${p.ongoing ? `<span class="badge">Ongoing</span>` : ""}</div>`;
+  const audio = p.audio ? `<div class="paudio"><span class="m-label">🔊 Demo call audio</span><audio src="${p.audio}" controls preload="metadata"></audio></div>` : "";
   card.innerHTML = `${media}
     <div class="pinfo">
       <div class="row"><h3>${esc(p.title)}</h3><span class="date">${esc(p.date)}</span></div>
       <p class="psub">${esc(p.subtitle)}</p>
       ${chips(p.tags)}
+      ${audio}
       <span class="open">View details →</span>
     </div>`;
   card.addEventListener("click", () => openModal(p));
+  // Using the audio player must not open the details popup.
+  const au = card.querySelector(".paudio");
+  if (au) au.addEventListener("click", e => e.stopPropagation());
+  // Hide the player if the audio file is missing, so the card never shows a dead player.
+  if (au) au.querySelector("audio").addEventListener("error", () => { au.hidden = true; });
   card.addEventListener("keydown", e => {
     if (e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openModal(p); }
   });
@@ -302,7 +345,7 @@ projects.forEach((p, i) => {
 // ---- Popup ----
 function openModal(p) {
   lastFocus = document.activeElement;
-  document.querySelectorAll(".pmedia.playing video").forEach(v => v.pause());
+  document.querySelectorAll(".pmedia.playing video, .paudio audio").forEach(m => m.pause());
   modalBody.innerHTML = `
     <div class="m-band" style="--h:${p.hue}">
       <span class="emoji">${p.emoji}</span>
@@ -350,6 +393,7 @@ function openDetail(p) {
     <div class="d-title">${p.video ? `<h1>${esc(p.title)}</h1><p class="psub">${esc(p.subtitle)} · ${esc(p.date)}</p>` : `<p class="psub">${esc(p.date)}</p>`}
       ${chips(p.tags)}
       ${p.github ? `<a class="btn primary small" href="${p.github}" target="_blank" rel="noopener">View on GitHub →</a>` : ""}</div>
+    ${p.audio ? `<h2 class="d-h">Demo call audio</h2><div class="paudio card"><audio src="${p.audio}" controls preload="metadata" onerror="this.parentElement.previousElementSibling.hidden=this.parentElement.hidden=true"></audio></div>` : ""}
     <h2 class="d-h">Architecture</h2>
     ${p.principle ? `<p class="principle">${esc(p.principle)}</p>` : ""}
     <div class="arch card">${archHTML(p.arch)}</div>
@@ -361,7 +405,7 @@ function openDetail(p) {
   $("#detailBack").focus();
 }
 function closeDetail() {
-  const v = detail.querySelector("video"); if (v) v.pause();
+  detail.querySelectorAll("video, audio").forEach(m => m.pause());
   detail.hidden = true;
   document.body.classList.remove("lock");
   lastFocus && lastFocus.focus();
