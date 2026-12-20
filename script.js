@@ -97,6 +97,58 @@ const projects = [
       "Tests: **38 of 40** scripted Hindi and Hinglish conversations reach the right outcome, and 48 of 48 offline dialog-branch tests pass.",
       "Ongoing: currently a browser prototype. Next steps are a telephony connection (8 kHz audio), better recognition of very short replies, outcome webhooks to the order system, and a pilot on about 500 orders to measure the drop in RTO."
     ],
+    // Optional "training" section on the project page: write-up, a training curve and detail tables.
+    training: {
+      title: "Speech model training",
+      intro: [
+        "The agent's speech-to-text is Whisper large-v3, fine-tuned for Hindi. Training ran on one NVIDIA DGX Spark over 12–13 December 2026 and cut the word error rate on 500 held-out clips from **24.5% to 7.7%**, and the character error rate from **8.5% to 2.3%**.",
+        "Out of the box, Whisper got about one word in four wrong, and only 3 of 20 sampled sentences came out perfect. Most errors were the right sound with the wrong spelling (अतिथि → अथिती), English words written in Latin script (ओबीसी → OBC), misheard words, names, and words split in the wrong place.",
+        "All 1.55B parameters were fine-tuned (no LoRA), with Hindi transcription fixed as the task. Audio was decoded on the fly with ffmpeg in a pool of 8 threads and turned into log-mel features in the batch builder, so nothing had to be precomputed to disk."
+      ],
+      curve: {
+        title: "Error rate on the same 500 validation clips, in %",
+        steps: [0, 500, 1000, 1500, 2000, 2500, 3000, 3500],
+        maxStep: 5000,
+        series: [
+          { name: "WER", values: [24.5, 12.87, 10.71, 10.04, 9.21, 8.67, 7.99, 7.74] },
+          { name: "CER", values: [8.5, 3.97, 3.36, 3.14, 2.69, 2.6, 2.29, 2.26] }
+        ],
+        gapNote: "Steps 4,000–5,000: scores not recorded",
+        caption: "Step 0 is the untrained model. Two thirds of the gain came in the first 500 steps; after that WER kept falling by about 1 point per 1,000 steps. Validation loss fell at every evaluation (0.102 → 0.063), so there was no sign of overfitting by step 3,500."
+      },
+      tables: [
+        { title: "Setup", rows: [
+          ["Starting model", "openai/whisper-large-v3 · 1.55B parameters"],
+          ["Data", "AI4Bharat Kathbath (Hindi) · 91,752 training clips, 3,151 validation clips · about 150 hours of read speech"],
+          ["Clips used", "1–30 s long with non-empty text · transcripts normalised to Unicode NFC"],
+          ["Evaluation", "First 500 validation clips · WER and CER after removing punctuation"],
+          ["Hardware", "NVIDIA DGX Spark · GB10 · 128 GB unified memory · CUDA 13"],
+          ["Software", "PyTorch, Hugging Face Transformers and Datasets · JupyterLab in tmux over SSH"]
+        ] },
+        { title: "Training settings", rows: [
+          ["Batch", "8 clips × 4 gradient accumulation = 32 clips per update"],
+          ["Learning rate", "1e-5 · 500 warm-up steps · linear decay"],
+          ["Schedule", "5,000 steps (about 1.75 epochs) · roughly 15 hours"],
+          ["Precision", "fp32 weights, bf16 compute · gradient checkpointing · fused AdamW"],
+          ["Evaluation & checkpoints", "Every 500 steps · best-WER checkpoint loaded at the end"],
+          ["Resources", "About 11 s per update · ~50 GB memory · GPU 96% busy"]
+        ] }
+      ],
+      notes: [
+        { title: "Problems solved along the way", points: [
+          "Data-loader workers deadlocked inside the spectrogram code, so training hung before step 1. Fixed by using no worker processes and decoding audio in a thread pool.",
+          "Datasets 5.x needed torchcodec and system ffmpeg to read audio. Fixed by reading audio as raw bytes and decoding it with an ffmpeg binary inside the virtual environment.",
+          "The first evaluation crashed with an OverflowError because generated text was padded with -100. Fixed by replacing negative ids with the pad token before decoding.",
+          "The kernel was interrupted overnight near step 3,500. Progress was read from trainer_state.json and training resumed from the checkpoint, losing nothing because checkpoints held the optimizer state and data position."
+        ] },
+        { title: "Next steps for the model", points: [
+          "Test on real call audio, including phone-quality 8 kHz recordings.",
+          "Train a second stage on Kathbath plus IndicVoices Hindi, with background noise and speed changes added to about 40% of clips.",
+          "Add consented recordings of one-word answers (हाँ, नहीं, जी), the agent's main weak point.",
+          "Try fine-tuning whisper-large-v3-turbo for a faster decoder."
+        ] }
+      ]
+    },
     principle: "A fixed script runs the call and the customer's reply only picks the next branch. The LLM classifies, it never speaks.",
     arch: [
       { label: "Customer", nodes: [{ name: "Browser prototype", sub: "mic · voice detector · 16 kHz audio" }] },
@@ -382,6 +434,45 @@ function archHTML(rows) {
   }).join("");
 }
 
+// ---- Training curve (inline SVG line chart) ----
+function curveSVG(c) {
+  const W = 720, H = 300, L = 46, R = 640, T = 24, B = 250;
+  const maxV = Math.ceil(Math.max(...c.series.flatMap(s => s.values)) / 5) * 5 + 1;
+  const x = st => L + st / c.maxStep * (R - L), y = v => B - v / maxV * (B - T);
+  const colors = ["var(--a2)", "var(--a3)"];
+  const lastStep = c.steps[c.steps.length - 1];
+  const yTicks = []; for (let v = 0; v < maxV; v += 5) yTicks.push(v);
+  const xTicks = []; for (let st = 0; st <= c.maxStep; st += 1000) xTicks.push(st);
+  const grid = yTicks.map(v => `<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" class="cv-grid"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("");
+  const xs = xTicks.map(st => `<text x="${x(st)}" y="${B + 18}" text-anchor="middle">${st.toLocaleString("en-US")}</text>`).join("");
+  const gap = lastStep < c.maxStep ? `<rect x="${x(lastStep)}" y="${T}" width="${R - x(lastStep)}" height="${B - T}" class="cv-gap"/>
+    <text x="${(x(lastStep) + R) / 2}" y="${T + 18}" text-anchor="middle">${esc(c.gapNote || "")}</text>` : "";
+  const lines = c.series.map((s, k) => {
+    const pts = c.steps.map((st, i) => [x(st), y(s.values[i])]);
+    const last = s.values[s.values.length - 1];
+    return `<path d="${pts.map((q, i) => (i ? "L" : "M") + q.join(",")).join(" ")}" fill="none" stroke="${colors[k]}" stroke-width="2.5"/>
+      ${pts.map((q, i) => `<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="${colors[k]}"><title>${esc(s.name)} at step ${c.steps[i].toLocaleString("en-US")}: ${s.values[i]}%</title></circle>`).join("")}
+      <text x="${pts[0][0] + 10}" y="${pts[0][1] - 8}" class="cv-lbl">${esc(s.name)} ${s.values[0]}%</text>
+      <text x="${pts[pts.length - 1][0] + 8}" y="${pts[pts.length - 1][1] + (k ? 16 : -10)}" class="cv-lbl" fill="${colors[k]}">${esc(s.name)} ${last}%</text>`;
+  }).join("");
+  const legend = c.series.map((s, k) => `<span><i style="background:${colors[k]}"></i>${esc(s.name === "WER" ? "WER · word error rate" : s.name === "CER" ? "CER · character error rate" : s.name)}</span>`).join("");
+  return `<div class="curve card"><p class="cv-title">${esc(c.title)}</p><div class="cv-legend">${legend}</div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">${grid}${xs}${gap}${lines}
+      <text x="${R}" y="${B + 40}" text-anchor="end">Training step</text></svg>
+    ${c.caption ? `<p class="cv-cap">${fmt(c.caption)}</p>` : ""}</div>`;
+}
+
+function trainingHTML(t) {
+  const tables = t.tables.map(tb => `<div class="card ttable"><span class="m-label">${esc(tb.title)}</span>
+    <table>${tb.rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table></div>`).join("");
+  const notes = t.notes.map(n => `<h3 class="t-h">${esc(n.title)}</h3><ul class="hl">${n.points.map(pt => `<li>${fmt(pt)}</li>`).join("")}</ul>`).join("");
+  return `<h2 class="d-h">${esc(t.title)}</h2>
+    ${t.intro.map(para => `<p class="t-p">${fmt(para)}</p>`).join("")}
+    ${t.curve ? curveSVG(t.curve) : ""}
+    <div class="tgrid">${tables}</div>
+    ${notes}`;
+}
+
 // ---- Full project page ----
 function openDetail(p) {
   crumb.textContent = p.title;
@@ -397,6 +488,7 @@ function openDetail(p) {
     <h2 class="d-h">Architecture</h2>
     ${p.principle ? `<p class="principle">${esc(p.principle)}</p>` : ""}
     <div class="arch card">${archHTML(p.arch)}</div>
+    ${p.training ? trainingHTML(p.training) : ""}
     <h2 class="d-h">Highlights</h2>
     <ul class="hl">${[p.brief, ...p.more].map(t => `<li>${fmt(t)}</li>`).join("")}</ul>`;
   detail.hidden = false;

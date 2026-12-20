@@ -311,3 +311,23 @@ footer { text-align: center; color: var(--muted); padding: 28px; font-size: .85r
 .paudio audio { width: 100%; display: block; }
 .paudio.card { padding: 14px; }
 .pbanner .badge { left: auto; right: 14px; z-index: 1; }
+
+/* Training section on the project page */
+.t-p { color: #d6d9f0; margin: 0 0 14px; }
+.t-h { margin: 26px 0 8px; font-size: 1.05rem; }
+.curve { padding: 20px 18px 16px; }
+.curve svg { width: 100%; height: auto; display: block; font-size: 12px; }
+.curve svg text { fill: var(--muted); }
+.curve svg .cv-lbl { font-weight: 600; fill: var(--text); }
+.cv-grid { stroke: rgba(255,255,255,.08); }
+.cv-gap { fill: rgba(255,255,255,.04); }
+.cv-title { margin: 0 0 6px; font-weight: 600; }
+.cv-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: .82rem; color: var(--muted); margin-bottom: 8px; }
+.cv-legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.cv-cap { margin: 10px 0 0; color: var(--muted); font-size: .88rem; }
+.tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.ttable table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.ttable th { text-align: left; color: var(--muted); font-weight: 500; padding: 7px 12px 7px 0; vertical-align: top; white-space: nowrap; }
+.ttable td { padding: 7px 0; color: #d6d9f0; }
+.ttable tr + tr th, .ttable tr + tr td { border-top: 1px solid rgba(255,255,255,.07); }
+@media (max-width: 760px) { .tgrid { grid-template-columns: 1fr; } .ttable th { white-space: normal; } }
