@@ -86,7 +86,7 @@ const projects = [
     hue: 15,
     ongoing: true,
     tags: ["Whisper fine-tuning", "Speech-to-text", "Bedrock", "GLM 4.7 Flash", "Kokoro TTS", "Hindi"],
-    audio: "assets/voice-agent-demo.mp3",
+    audio: "assets/voice-agent-demo.mp4",
     brief:
       "A Hindi voice agent that calls cash-on-delivery customers before dispatch, checks they still want the order and that the address is right, and records one of six outcomes. Confirming COD orders up front cuts parcels refused at the door and shipped back (RTO). The agent replies 0.5 to 1.9 s after the customer stops speaking.",
     more: [
